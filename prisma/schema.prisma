@@ -1,0 +1,26 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Queue {
+  id         Int      @id @default(autoincrement())
+  queueNo    Int
+  queueType  String   // "DOCTOR" | "NURSE"
+  status     String   @default("WAITING") // "WAITING" | "CALLED" | "DONE"
+  priority   Int      @default(100)       // 0 = escalated (highest), 100 = normal
+  origin     String   @default("OPD")     // "OPD" | "NURSE_ESCALATION"
+  calledRoom String?                      // "1" | "2" | "3"
+  date       String                       // "2026-03-25" (daily partition)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([queueNo, queueType, date])
+  @@index([date, status, queueType, priority, createdAt])
+}
