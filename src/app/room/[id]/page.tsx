@@ -1,5 +1,4 @@
 "use client";
-// src/app/room/[id]/page.tsx
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
@@ -14,19 +13,16 @@ type Queue = {
   calledRoom: string | null;
 };
 
-// Room 1 = Doctor, Room 2 & 3 = Nurse
-function getRoleFromRoom(roomId: string): "DOCTOR" | "NURSE" {
-  const validRooms = ["1", "2", "3"];
-  if (!validRooms.includes(roomId)) {
-    console.warn(`Invalid room ID: ${roomId}, defaulting to NURSE`);
-  }
-  return roomId === "1" ? "DOCTOR" : "NURSE";
-}
+const ROOM_CONFIG: Record<string, { name: string; role: "DOCTOR" | "NURSE"; color: string }> = {
+  "1": { name: "ห้องแพทย์", role: "DOCTOR", color: "rose" },
+  "2": { name: "ห้องพยาบาล 2", role: "NURSE", color: "teal" },
+  "3": { name: "ห้องพยาบาล 3", role: "NURSE", color: "cyan" },
+};
 
 export default function RoomPage() {
   const params = useParams();
   const roomId = String(params.id);
-  const role = getRoleFromRoom(roomId);
+  const role = ROOM_CONFIG[roomId]?.role || "NURSE";
   const isDoctor = role === "DOCTOR";
 
   const [currentQueue, setCurrentQueue] = useState<Queue | null>(null);

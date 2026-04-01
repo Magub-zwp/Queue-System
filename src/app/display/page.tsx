@@ -56,104 +56,103 @@ export default function DisplayPage() {
 
   return (
     <main
-      className="min-h-screen bg-slate-900 text-white p-8 flex flex-col"
-      style={{ fontFamily: "'Segoe UI', sans-serif" }}
+      className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6 flex flex-col"
+      style={{ fontFamily: '"Segoe UI", sans-serif' }}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-4xl font-black tracking-tight">🏥 คลินิก OPD — จอแสดงคิว</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            {new Date().toLocaleDateString("th-TH", { dateStyle: "full" })}
-          </p>
-        </div>
-        <div className="text-right">
-          <div className="text-slate-400 text-sm">อัปเดตล่าสุด</div>
-          <div className="text-white font-mono text-lg">
-            {lastUpdated.toLocaleTimeString("th-TH")}
-          </div>
-          <div className="flex items-center gap-2 justify-end mt-1">
-            <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse inline-block" />
-            <span className="text-green-400 text-xs">Live</span>
-          </div>
+      {/* Room Table — Current Being Served */}
+      <div className="mb-8 overflow-x-auto">
+        <div className="inline-block w-full min-w-max">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-slate-700">
+                <th className="border-2 border-slate-600 px-6 py-4 text-lg font-bold text-left">ห้องบริการ</th>
+                <th className="border-2 border-slate-600 px-6 py-4 text-lg font-bold text-center">คิวปัจจุบัน</th>
+                <th className="border-2 border-slate-600 px-6 py-4 text-lg font-bold text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROOMS.map((room) => {
+                const q = getCalledForRoom(room.id);
+                return (
+                  <tr key={room.id} className="hover:bg-slate-700/50 transition-colors">
+                    <td className="border-2 border-slate-600 px-6 py-6">
+                      <div className="flex items-center gap-3">
+                        <span className="text-4xl">{room.icon}</span>
+                        <div>
+                          <div className="font-bold text-2xl text-white">{room.label}</div>
+                          <div className="text-slate-400 text-sm">{room.role}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="border-2 border-slate-600 px-6 py-6 text-center">
+                      {q ? (
+                        <div>
+                          <div className="text-8xl font-black text-white leading-none">{q.queueNo}</div>
+                          {q.priority === 0 && (
+                            <span className="mt-2 inline-block bg-orange-500 text-white text-xs font-bold px-4 py-1 rounded-full">
+                              🚨 เร่งด่วน
+                            </span>
+                          )}
+                          {q.origin === "NURSE_ESCALATION" && (
+                            <span className="mt-2 inline-block bg-purple-500 text-white text-xs font-bold px-4 py-1 rounded-full">
+                              ส่งต่อจากพยาบาล
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-7xl font-black text-slate-600">—</div>
+                      )}
+                    </td>
+                    <td className="border-2 border-slate-600 px-6 py-6 text-center">
+                      {q ? (
+                        <span className="inline-block bg-green-600 text-white font-bold px-6 py-2 rounded-lg text-lg">
+                          กำลังให้บริการ
+                        </span>
+                      ) : (
+                        <span className="inline-block bg-slate-700 text-slate-400 font-bold px-6 py-2 rounded-lg text-lg">
+                          รอคิว
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Room cards — current being served */}
-      <div className="grid grid-cols-3 gap-6 mb-8">
-        {ROOMS.map((room) => {
-          const q = getCalledForRoom(room.id);
-          return (
-            <div
-              key={room.id}
-              className={`${room.color} rounded-2xl p-6 text-center shadow-xl flex flex-col items-center justify-center min-h-[220px]`}
-            >
-              <div className="text-4xl mb-2">{room.icon}</div>
-              <div className="text-white/80 font-semibold text-lg">{room.label}</div>
-              <div className="text-white/60 text-sm mb-4">{room.role}</div>
-              {q ? (
-                <>
-                  <div className="text-8xl font-black leading-none text-white">{q.queueNo}</div>
-                  {q.priority === 0 && (
-                    <span className="mt-2 bg-orange-400 text-white text-xs font-bold px-3 py-1 rounded-full">
-                      🚨 เร่งด่วน
-                    </span>
-                  )}
-                  {q.origin === "NURSE_ESCALATION" && q.queueType === "DOCTOR" && (
-                    <span className="mt-1 bg-purple-400 text-white text-xs px-3 py-1 rounded-full">
-                      ส่งต่อจากพยาบาล
-                    </span>
-                  )}
-                </>
-              ) : (
-                <div className="text-6xl font-black text-white/30">—</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {/* Waiting Queue List */}
+      <div className="flex-1">
+        <div className="bg-slate-800 rounded-2xl p-8">
+          <h2 className="text-2xl md:text-3xl font-bold mb-6">
+            📋 คิวที่กำลังรอ — {waitingQueues.length} คน
+          </h2>
 
-      {/* Waiting queue list */}
-      <div className="bg-slate-800 rounded-2xl p-6 flex-1">
-        <h2 className="text-xl font-bold text-slate-300 mb-4">
-          📋 คิวที่กำลังรอ ({waitingQueues.length} คน)
-        </h2>
-
-        {nextWaiting.length === 0 ? (
-          <p className="text-slate-500 text-center py-8 text-lg">ไม่มีคิวในขณะนี้</p>
-        ) : (
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
-            {nextWaiting.map((q) => (
-              <div
-                key={q.id}
-                className={`rounded-xl p-3 text-center ${
-                  q.priority === 0
-                    ? "bg-orange-500/20 border border-orange-500"
-                    : q.queueType === "DOCTOR"
-                    ? "bg-rose-900/50 border border-rose-700"
-                    : "bg-teal-900/50 border border-teal-700"
-                }`}
-              >
-                <div className="text-2xl font-black text-white">{q.queueNo}</div>
+          {waitingQueues.length === 0 ? (
+            <p className="text-slate-500 text-center py-16 text-2xl">ไม่มีคิวในขณะนี้</p>
+          ) : (
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4">
+              {waitingQueues.slice(0, 16).map((q) => (
                 <div
-                  className={`text-xs font-semibold mt-1 ${
-                    q.queueType === "DOCTOR" ? "text-rose-300" : "text-teal-300"
+                  key={q.id}
+                  className={`rounded-xl p-4 text-center font-bold aspect-square flex flex-col items-center justify-center text-2xl md:text-3xl ${
+                    q.priority === 0
+                      ? "bg-orange-500/30 border-2 border-orange-500 text-orange-300"
+                      : q.queueType === "DOCTOR"
+                      ? "bg-rose-900/50 border-2 border-rose-700 text-rose-300"
+                      : "bg-teal-900/50 border-2 border-teal-700 text-teal-300"
                   }`}
                 >
-                  {q.queueType}
+                  <span className="text-3xl md:text-4xl">{q.queueNo}</span>
+                  <span className="text-xs mt-1">
+                    {q.queueType === "DOCTOR" ? "🩺" : "💉"}
+                  </span>
                 </div>
-                {q.priority === 0 && <div className="text-orange-400 text-xs">🚨</div>}
-              </div>
-            ))}
-            {waitingQueues.length > 8 && (
-              <div className="rounded-xl p-3 text-center bg-slate-700 flex items-center justify-center">
-                <span className="text-slate-400 text-sm font-semibold">
-                  +{waitingQueues.length - 8} คน
-                </span>
-              </div>
-            )}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );

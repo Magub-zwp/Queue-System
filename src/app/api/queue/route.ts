@@ -23,11 +23,12 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/queue
-// Body: { queueType: "DOCTOR" | "NURSE" }
-// Creates a new queue for today — duplicate queueNo per day is prevented by DB constraint
+// Body: { queueType: "DOCTOR" | "NURSE", queueNo?: number }
+// Creates a new queue for today
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const queueType: string = (body.queueType ?? "NURSE").toUpperCase();
+  const manualQueueNo: number | undefined = body.queueNo;
 
   if (!["DOCTOR", "NURSE"].includes(queueType)) {
     return NextResponse.json({ error: "queueType must be DOCTOR or NURSE" }, { status: 400 });
@@ -35,11 +36,36 @@ export async function POST(req: NextRequest) {
 
   const today = getToday();
 
-  // Use transaction to atomically get next queueNo and create queue
-  // This prevents race condition where two requests get the same queueNo
   try {
     const queue = await prisma.$transaction(async (tx) => {
-      // Lock query: get the last queue number for today of this type
+      // If manual queue number provided, use it
+      if (manualQueueNo !== undefined) {
+        // Check if this queue number already exists for this queueType on this date
+        const existingQueue = await tx.queue.findFirst({
+          where: {
+            queueNo: manualQueueNo,
+            queueType,
+            date: today,
+          },
+        });
+
+        if (existingQueue) {
+          throw new Error(`Queue number ${manualQueueNo} already exists`);
+        }
+
+        return await tx.queue.create({
+          data: {
+            queueNo: manualQueueNo,
+            queueType,
+            status: "WAITING",
+            priority: 100,
+            origin: "OPD",
+            date: today,
+          },
+        });
+      }
+
+      // Otherwise auto-increment
       const lastQueue = await tx.queue.findFirst({
         where: { date: today, queueType },
         orderBy: { queueNo: "desc" },
@@ -48,7 +74,6 @@ export async function POST(req: NextRequest) {
 
       const queueNo = (lastQueue?.queueNo ?? 0) + 1;
 
-      // Create new queue
       return await tx.queue.create({
         data: {
           queueNo,
@@ -63,9 +88,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(queue, { status: 201 });
   } catch (e: any) {
-    // P2002 = unique constraint violation (duplicate)
-    if (e?.code === "P2002") {
-      return NextResponse.json({ error: "Queue number already exists for today" }, { status: 409 });
+    if (e.message.includes("Queue number")) {
+      return NextResponse.json({ error: e.message }, { status: 409 });
     }
     console.error("Error creating queue:", e);
     return NextResponse.json({ error: "Failed to create queue" }, { status: 500 });
