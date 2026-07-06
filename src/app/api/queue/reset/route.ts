@@ -1,12 +1,12 @@
 // src/app/api/queue/reset/route.ts
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getToday } from "@/lib/date";
 
 // POST /api/queue/reset
-// Deletes all queues for today to reset queue numbers
-export async function POST(req: NextRequest) {
+// รีเซ็ตคิวทั้งหมดของวันนี้ (ใช้สำหรับเริ่มต้นวันใหม่)
+export async function POST() {
   const today = getToday();
 
   try {
@@ -15,11 +15,11 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      message: `Reset successful. Deleted ${deleted.count} queues for ${today}. Queue numbers will restart from 1.`,
-      deletedCount: deleted.count,
+      message: `รีเซ็ตคิววันที่ ${today} สำเร็จ`,
+      deleted: deleted.count,
     });
-  } catch (e: any) {
-    console.error("Error resetting queues:", e);
-    return NextResponse.json({ error: "Failed to reset queues" }, { status: 500 });
+  } catch (e) {
+    console.error("Error resetting queue:", e);
+    return NextResponse.json({ error: "Failed to reset queue" }, { status: 500 });
   }
 }

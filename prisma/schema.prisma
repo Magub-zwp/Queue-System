@@ -2,6 +2,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  binaryTargets = ["native","windows", "linux-musl", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -13,14 +14,32 @@ model Queue {
   id         Int      @id @default(autoincrement())
   queueNo    Int
   queueType  String   // "DOCTOR" | "NURSE"
-  status     String   @default("WAITING") // "WAITING" | "CALLED" | "DONE"
-  priority   Int      @default(100)       // 0 = escalated (highest), 100 = normal
-  origin     String   @default("OPD")     // "OPD" | "NURSE_ESCALATION"
-  calledRoom String?                      // "1" | "2" | "3"
-  date       String                       // "2026-03-25" (daily partition)
+  status     String   @default("WAITING")
+  // "WAITING" | "CALLED" | "LAB_PENDING" | "DONE"
+  priority   Float    @default(100.0)
+  // 0.0         = urgent escalation (หน้าสุด)
+  // queueNo*1.0 = OPD ปกติ เช่น คิว 16 → 16.0
+  // calledPriority+0.5 = escalation ต่อท้าย เช่น หลัง CALLED 17 → 17.5
+  // 100.0       = fallback (ไม่ควรเกิดในทางปฏิบัติ)
+  origin     String   @default("OPD")
+  // "OPD" | "NURSE_ESCALATION" | "LAB_RECALL"
+  calledRoom String?  // "1" | "2" | "3"
+  labRoom    String?  // ห้องเดิมก่อนส่งแล็บ (เพื่อ recall กลับห้องเดิม)
+  date       String   // "2026-05-06" (daily partition)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([queueNo, queueType, date])
+  @@unique([queueNo, queueType, origin, date])
   @@index([date, status, queueType, priority, createdAt])
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  type      String   @default("TEXT") // "TEXT", "IMAGE", "ARTICLE"
+  text      String   @db.Text
+  imageUrl  String?  @db.LongText
+  url       String?  @db.Text
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

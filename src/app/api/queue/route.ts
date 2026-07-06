@@ -1,95 +1,115 @@
 // src/app/api/queue/route.ts
+// GET  /api/queue?status=WAITING|CALLED|LAB_PENDING|DONE
+// POST /api/queue  { queueType, queueNo? }
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getToday } from "@/lib/date";
 
-// GET /api/queue
-// Returns all queues for today (optionally filter by status)
+const VALID_STATUSES = ["WAITING", "CALLED", "LAB_PENDING", "DONE"];
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status"); // optional filter: WAITING | CALLED | DONE
-  const today = getToday();
+  const status = searchParams.get("status");
+  const today  = getToday();
 
-  const queues = await prisma.queue.findMany({
-    where: {
-      date: today,
-      ...(status ? { status } : {}),
-    },
-    orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
-  });
+  if (status && !VALID_STATUSES.includes(status)) {
+    return NextResponse.json(
+      { error: `status must be one of: ${VALID_STATUSES.join(", ")}` },
+      { status: 400 }
+    );
+  }
 
-  return NextResponse.json(queues);
+  try {
+    const queues = await prisma.queue.findMany({
+      where: {
+        date: today,
+        ...(status ? { status } : {}),
+      },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+    });
+
+    return NextResponse.json(queues);
+  } catch (e) {
+    console.error("Error fetching queues:", e);
+    return NextResponse.json({ error: "Failed to fetch queues" }, { status: 500 });
+  }
 }
 
-// POST /api/queue
-// Body: { queueType: "DOCTOR" | "NURSE", queueNo?: number }
-// Creates a new queue for today
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const queueType: string = (body.queueType ?? "NURSE").toUpperCase();
-  const manualQueueNo: number | undefined = body.queueNo;
+  const manualNo: number | undefined =
+    body.queueNo != null && !isNaN(Number(body.queueNo))
+      ? Number(body.queueNo)
+      : undefined;
 
   if (!["DOCTOR", "NURSE"].includes(queueType)) {
-    return NextResponse.json({ error: "queueType must be DOCTOR or NURSE" }, { status: 400 });
+    return NextResponse.json(
+      { error: "queueType must be DOCTOR or NURSE" },
+      { status: 400 }
+    );
+  }
+
+  if (manualNo !== undefined && (manualNo < 1 || manualNo > 999)) {
+    return NextResponse.json(
+      { error: "queueNo must be between 1 and 999" },
+      { status: 400 }
+    );
   }
 
   const today = getToday();
 
   try {
     const queue = await prisma.$transaction(async (tx) => {
-      // If manual queue number provided, use it
-      if (manualQueueNo !== undefined) {
-        // Check if this queue number already exists for this queueType on this date
-        const existingQueue = await tx.queue.findFirst({
-          where: {
-            queueNo: manualQueueNo,
+      if (manualNo !== undefined) {
+        const existing = await tx.queue.findFirst({
+          where: { date: today, queueType, queueNo: manualNo },
+        });
+        if (existing) {
+          throw Object.assign(new Error("duplicate"), { code: "P2002" });
+        }
+        return await tx.queue.create({
+          data: {
+            queueNo:   manualNo,
             queueType,
-            date: today,
+            status:    "WAITING",
+            priority:  manualNo,  // Conditional Insertion Priority: priority = queueNo
+            origin:    "OPD",
+            date:      today,
           },
         });
-
-        if (existingQueue) {
-          throw new Error(`Queue number ${manualQueueNo} already exists`);
-        }
+      } else {
+        const rows = await tx.$queryRaw<{ maxNo: number | null }[]>`
+          SELECT MAX(queueNo) as maxNo
+          FROM Queue
+          WHERE date = ${today}
+            AND queueType = ${queueType}
+          FOR UPDATE
+        `;
+        const queueNo = (rows[0]?.maxNo ?? 0) + 1;
 
         return await tx.queue.create({
           data: {
-            queueNo: manualQueueNo,
+            queueNo,
             queueType,
-            status: "WAITING",
-            priority: 100,
-            origin: "OPD",
-            date: today,
+            status:   "WAITING",
+            priority: queueNo,  // Conditional Insertion Priority: priority = queueNo
+            origin:   "OPD",
+            date:     today,
           },
         });
       }
-
-      // Otherwise auto-increment
-      const lastQueue = await tx.queue.findFirst({
-        where: { date: today, queueType },
-        orderBy: { queueNo: "desc" },
-        select: { queueNo: true },
-      });
-
-      const queueNo = (lastQueue?.queueNo ?? 0) + 1;
-
-      return await tx.queue.create({
-        data: {
-          queueNo,
-          queueType,
-          status: "WAITING",
-          priority: 100,
-          origin: "OPD",
-          date: today,
-        },
-      });
     });
 
     return NextResponse.json(queue, { status: 201 });
-  } catch (e: any) {
-    if (e.message.includes("Queue number")) {
-      return NextResponse.json({ error: e.message }, { status: 409 });
+  } catch (e: unknown) {
+    const err = e as { code?: string };
+    if (err?.code === "P2002") {
+      return NextResponse.json(
+        { error: "หมายเลขคิวนี้ถูกใช้ไปแล้ววันนี้" },
+        { status: 409 }
+      );
     }
     console.error("Error creating queue:", e);
     return NextResponse.json({ error: "Failed to create queue" }, { status: 500 });

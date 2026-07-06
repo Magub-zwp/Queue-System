@@ -2,8 +2,6 @@
 /node_modules
 /.pnp
 .pnp.js
-ERROR_ANALYSIS.md
-PROJECT_ANALYSIS.md
 
 # Testing
 /coverage

@@ -10,8 +10,7 @@
   },
   "dependencies": {
     "@prisma/client": "^5.8.0",
-    "daisyui": "^5.5.19",
-    "next": "^16.2.1",
+    "next": "^16.2.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
